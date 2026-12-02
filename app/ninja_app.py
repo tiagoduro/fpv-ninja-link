@@ -16,6 +16,7 @@ import shutil
 import threading
 import subprocess
 import webbrowser
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FROZEN = getattr(sys, "frozen", False)
@@ -31,6 +32,9 @@ WORKER = os.path.join(HERE, "goggleslink.py")
 PYBIN = sys.executable
 COFFEE = "https://buymeacoffee.com/the.drone.ninja"
 SOURCE = "https://github.com/AndriiShramko/shramko-goggles-link"
+APP_VERSION = "1.2"
+RELEASE_API = "https://api.github.com/repos/tiagoduro/fpv-ninja-link/releases/latest"
+DOWNLOAD_PAGE = "https://ripados.net/stream"
 
 # Modos que capturam o ecra do Mac (precisam da permissao de Gravacao de Ecra).
 CAPTURE_MODES = {"ver", "jogo", "apple"}
@@ -110,6 +114,9 @@ class Api:
         a segurar a ligacao USB aos oculos, o que faz o Live View dizer que os
         oculos estao ocupados. Aqui matamos o ffmpeg de captura e paramos o adb.
         """
+        # Teardown rapido e sem bloquear: mata a captura/worker e larga o adb.
+        # (Nao reiniciamos os oculos por software -- neste firmware eles saem do
+        # USB mal o stream para, e esperar por eles penduraria o botao Parar.)
         for pat in ("Link --worker", "avfoundation"):
             try:
                 subprocess.run(["pkill", "-f", pat], check=False,
@@ -123,7 +130,6 @@ class Api:
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except Exception:
                 pass
-
     def start(self, mode):
         if self.proc and self.proc.poll() is None and mode != "live":
             return
@@ -140,6 +146,12 @@ class Api:
             return
         if mode in CAPTURE_MODES and not self._ensure_screen_permission():
             return
+        # Garante que o GogglesView nao esta a segurar os oculos (senao da "USB ocupado").
+        for cmd in (["pkill", "-x", "GogglesView"], ["pkill", "-f", "GogglesView.app/Contents/MacOS"]):
+            try:
+                subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
         env = dict(os.environ)
         env["PYTHONUNBUFFERED"] = "1"
         env["ADB_MDNS"] = "0"
@@ -168,13 +180,21 @@ class Api:
                 pass
 
     def stop(self):
-        if self.proc and self.proc.poll() is None:
-            try:
-                self.proc.terminate()
-                self.proc.wait(timeout=3)
-            except Exception:
-                pass
-        self._cleanup_session()
+        self._log("A parar e a libertar os oculos...")
+        def _do():
+            if self.proc and self.proc.poll() is None:
+                try:
+                    self.proc.terminate()
+                    self.proc.wait(timeout=3)
+                except Exception:
+                    pass
+            self._cleanup_session()
+            if self.win:
+                try:
+                    self.win.evaluate_js("window.stopped()")
+                except Exception:
+                    pass
+        threading.Thread(target=_do, daemon=True).start()
 
     def _open_live(self):
         for pth in ("/Applications/GogglesView.app",
@@ -194,8 +214,50 @@ class Api:
         self._log("A abrir a pagina de download (gratis)...")
         webbrowser.open("https://github.com/Kristian-Buriasco/gogglecast/releases/latest")
 
+    def app_version(self):
+        return APP_VERSION
+
+    def check_update(self):
+        """Compara a versao da app com o ultimo Release no GitHub."""
+        try:
+            req = urllib.request.Request(
+                RELEASE_API,
+                headers={"Accept": "application/vnd.github+json",
+                         "User-Agent": "FPVNinjaLink"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            tag = (data.get("tag_name") or "").lstrip("vV")
+
+            def parse(v):
+                out = []
+                for part in v.split("."):
+                    num = ""
+                    for ch in part:
+                        if ch.isdigit():
+                            num += ch
+                        else:
+                            break
+                    out.append(int(num) if num else 0)
+                return out
+
+            has = bool(tag) and parse(tag) > parse(APP_VERSION)
+            return {"current": APP_VERSION, "latest": tag or APP_VERSION,
+                    "hasUpdate": bool(has)}
+        except Exception:
+            return {"current": APP_VERSION, "latest": None,
+                    "hasUpdate": False, "error": True}
+
+    def update(self):
+        webbrowser.open(DOWNLOAD_PAGE)
+
     def coffee(self):
         webbrowser.open(COFFEE)
+
+    def insta(self):
+        webbrowser.open("https://instagram.com/the.drone.ninja")
+
+    def loja(self):
+        webbrowser.open("https://ripados.net")
 
     def about(self):
         webbrowser.open(SOURCE)
@@ -209,6 +271,21 @@ def main():
     win = webview.create_window("FPV Ninja Link", WEB, js_api=api,
                                 width=620, height=660, background_color="#0C0C0E")
     api.win = win
+    # Atalho global para Parar (Cmd+Shift+P), mesmo com o jogo em primeiro plano.
+    # Best-effort: se faltar permissao ou pynput, a app funciona na mesma pela janela.
+    try:
+        from pynput import keyboard
+        def _stop_hotkey():
+            try:
+                api.stop()
+            except Exception:
+                pass
+        hk = keyboard.GlobalHotKeys({"<cmd>+<shift>+p": _stop_hotkey})
+        hk.daemon = True
+        hk.start()
+        api._hk = hk
+    except Exception:
+        pass
     webview.start()
 
 

@@ -1,0 +1,20 @@
+=== Chip / nucleos ===
+Apple M1
+nucleos totais: 8  (performance: 4  eficiencia: 4)
+
+=== Top processos por CPU (num M1 de 8 nucleos, 800% = tudo) ===
+ %CPU %MEM COMM
+194,1  8,7 /Users/tiago/Library/Application Support/velocidrone-launcher/Apps/velocidrone/velocidrone.app/Contents/MacOS/velocidrone
+ 72,8  0,8 /opt/homebrew/bin/ffmpeg
+ 40,0  0,2 /System/Library/PrivateFrameworks/XprotectFramework.framework/Versions/A/XPCServices/XprotectService.xpc/Contents/MacOS/XprotectService
+ 37,5  0,6 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 35,5  0,9 /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal
+ 19,9  0,3 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds
+ 19,2  1,1 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+ 14,1  0,1 /usr/libexec/syspolicyd
+ 12,8  0,3 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores
+ 12,0  0,4 /System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter
+ 11,6  4,8 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+
+=== Carga media do sistema (1/5/15 min) ===
+load: 4,60 3,53 2,65

@@ -3,7 +3,7 @@
 <title>FPV Ninja Link</title>
 <style>
   :root{ --bg:#0C0C0E; --card:#18191C; --card2:#161619; --gold:#F5C042; --star:#FAB400;
-         --white:#F4F4F6; --grey:#8E8E93; }
+         --white:#F4F4F6; --grey:#8E8E93; --green:#36C06A; }
   *{box-sizing:border-box; -webkit-user-select:none; user-select:none;}
   html,body{margin:0;height:100%;}
   body{background:var(--bg); color:var(--white);
@@ -32,18 +32,48 @@
           padding:15px 20px;cursor:pointer;margin-top:4px;}
   .coffee .ct{flex:1;font-size:16px;font-weight:500;}
   .coffee .ar{color:var(--gold);font-size:17px;}
-  .foot{text-align:center;color:#6A6A6F;font-size:12px;margin-top:16px;}
+  .foot{text-align:center;color:#6A6A6F;font-size:12px;margin-top:16px;line-height:1.7;}
   .foot a{color:#8A8A90;text-decoration:none;cursor:pointer;}
-  /* painel de estado */
+  .ver{color:#6A6A6F;font-size:12px;}
+  .ver a{color:var(--gold);text-decoration:none;cursor:pointer;font-weight:600;}
+  .ver .ok{color:var(--green);}
+
+.hint{background:#141518;border:1px solid #23252b;border-radius:12px;
+        padding:12px 15px;color:#9A9AA0;font-size:13px;line-height:1.5;margin:4px 0 12px;}
+  .hint b{color:#C9B88E;}
+    /* painel de estado */
   #panel{display:none;}
-  .status{font-size:15px;margin:2px 0 12px;color:var(--white);}
-  .status.ok{color:#36C06A;} .status.err{color:#E5564B;}
-  #log{background:#0A0A0C;border:1px solid #222;border-radius:12px;height:230px;overflow:auto;
-       font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#CFCFD3;padding:12px;white-space:pre-wrap;}
-  .row{display:flex;gap:12px;margin-top:14px;}
+  .scard{display:flex;align-items:center;gap:16px;background:var(--card);border-radius:16px;
+         padding:20px 22px;border:1px solid #232327;}
+  .scard.ok{border-color:rgba(54,192,106,.35);}
+  .scard.err{border-color:rgba(250,180,0,.45);}
+  .sico{width:44px;height:44px;flex:0 0 44px;border-radius:12px;display:flex;align-items:center;
+        justify-content:center;font-size:22px;background:#1F2024;color:var(--grey);}
+  .scard.ok .sico{color:var(--green);background:rgba(54,192,106,.12);}
+  .scard.err .sico{color:var(--star);background:rgba(250,180,0,.12);}
+  .stt{font-size:18px;font-weight:600;}
+  .sss{font-size:13px;color:var(--grey);margin-top:3px;}
+  .spin{width:20px;height:20px;border:3px solid #333;border-top-color:var(--gold);
+        border-radius:50%;animation:sp .8s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg);}}
+
+  /* cartao de accao: desligar/ligar oculos */
+  .fix{display:none;margin-top:14px;background:rgba(250,180,0,.08);
+       border:1px solid rgba(250,180,0,.35);border-radius:14px;padding:16px 18px;}
+  .fixhead{font-size:15px;font-weight:600;color:var(--gold);margin-bottom:10px;}
+  .fstep{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--white);margin:8px 0;}
+  .fnum{width:22px;height:22px;flex:0 0 22px;border-radius:50%;background:var(--gold);color:#101012;
+        font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+
+  .row{display:flex;gap:12px;margin-top:16px;}
   .btn{flex:1;padding:14px;border-radius:12px;border:none;font-size:16px;font-weight:600;cursor:pointer;}
-  .btn.stop{background:#2A2A2E;color:#fff;} .btn.back{background:#18191C;color:#9A9AA0;}
-  . titlerow{display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+  .btn.stop{background:var(--gold);color:#101012;}
+  .btn.back{background:#1C1C20;color:#9A9AA0;}
+  .dbgwrap{text-align:center;margin-top:12px;}
+  .dbg{color:#54545A;font-size:12px;cursor:pointer;text-decoration:none;}
+  #log{display:none;background:#0A0A0C;border:1px solid #1E1E22;border-radius:10px;height:150px;
+       overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#8A8A90;
+       padding:10px;white-space:pre-wrap;margin-top:8px;}
 </style></head>
 <body>
 <div id="wm"></div>
@@ -56,63 +86,131 @@
 
   <div id="home">
     <div class="card" onclick="start('live')">
-      <div class="ic">◉</div>
+      <div class="ic">&#9673;</div>
       <div class="tx"><div class="tt">Live View Drone</div>
-        <div class="ss">Vê o teu drone no Mac, e grava o voo</div></div>
+        <div class="ss">V&ecirc; o teu drone no Mac, e grava o voo</div></div>
       <div class="ch">&rsaquo;</div>
     </div>
     <div class="card" onclick="start('jogo')">
-      <div class="ic round">▶</div>
-      <div class="tx"><div class="tt">Jogar nos óculos</div>
-        <div class="ss">Leva o ecrã do Mac aos óculos</div></div>
+      <div class="ic round">&#9658;</div>
+      <div class="tx"><div class="tt">Jogar nos &oacute;culos</div>
+        <div class="ss">Leva o ecr&atilde; do Mac aos &oacute;culos</div></div>
       <div class="ch">&rsaquo;</div>
     </div>
+    <div class="hint">Antes de começar: liga o cabo <b>USB-C (dados)</b>, liga os óculos e ativa a <b>Ligação por cabo (OTG)</b> nos óculos.</div>
     <div class="coffee" onclick="coffee()">
-      <div class="ic" style="width:26px;height:26px;flex:0 0 26px;border-width:2px;border-radius:5px;font-size:13px;">☕</div>
-      <div class="ct">Paga-me um café</div><div class="ar">↗</div>
+      <div class="ic" style="width:26px;height:26px;flex:0 0 26px;border-width:2px;border-radius:5px;font-size:13px;">&#9749;</div>
+      <div class="ct">Paga-me um caf&eacute;</div><div class="ar">&#8599;</div>
     </div>
     <div class="foot">
-      <a onclick="about()">Acerca</a> · software livre (AGPL)<br>
-      baseado em Shramko Goggles Link e GogglesView
+      <a onclick="insta()">Instagram</a> &middot; <a onclick="loja()">Ripados</a> &middot; <a onclick="coffee()">Caf&eacute;</a><br>
+      <a onclick="about()">Acerca</a> &middot; software livre (AGPL)<br>
+      <span id="ver" class="ver">Vers&atilde;o &hellip;</span>
     </div>
   </div>
 
   <div id="panel">
-    <div id="status" class="status">A ligar…</div>
-    <div id="log"></div>
+    <div id="scard" class="scard loading">
+      <div class="sico" id="sico"><div class="spin"></div></div>
+      <div class="stx"><div class="stt" id="stt">A preparar os &oacute;culos&hellip;</div>
+        <div class="sss" id="sss">Aguarda um instante</div></div>
+    </div>
+
+    <div id="fix" class="fix">
+      <div class="fixhead">&#9888;&#65038; Os &oacute;culos ficaram presos numa janela antiga</div>
+      <div class="fstep"><span class="fnum">1</span> Desliga e volta a ligar os &oacute;culos (bot&atilde;o de power)</div>
+      <div class="fstep"><span class="fnum">2</span> Depois abre o modo outra vez</div>
+    </div>
+
     <div class="row">
       <button class="btn stop" onclick="stop()">Parar</button>
       <button class="btn back" onclick="home()">Voltar</button>
     </div>
+    <div class="dbgwrap"><a class="dbg" onclick="toggleDbg()">Detalhes t&eacute;cnicos</a></div>
+    <div id="log"></div>
   </div>
 </div>
 
 <script>
   function api(){ return (window.pywebview && window.pywebview.api) || null; }
+  var reached=false, userStopped=false;
+
+  function setStatus(title, sub, kind){
+    var c=document.getElementById('scard');
+    c.className='scard '+(kind||'loading');
+    document.getElementById('stt').textContent=title;
+    document.getElementById('sss').textContent=sub||'';
+    var ico=document.getElementById('sico');
+    ico.innerHTML = kind==='ok' ? '✓' : (kind==='err' ? '⚠︎' : '<div class="spin"></div>');
+  }
+  function showFix(on){ document.getElementById('fix').style.display = on?'block':'none'; }
+  function toggleDbg(){ var l=document.getElementById('log');
+    l.style.display = (l.style.display==='block')?'none':'block'; }
+
   function start(mode){
+    reached=false; userStopped=false;
     document.getElementById('home').style.display='none';
     document.getElementById('panel').style.display='block';
     document.getElementById('log').textContent='';
-    setStatus('A ligar…','');
+    showFix(false);
+    setStatus(mode==='live' ? 'A abrir o Live View…' : 'A preparar os óculos…',
+              'Aguarda um instante','loading');
     if(api()) api().start(mode);
   }
-  function stop(){ if(api()) api().stop(); }
+  function stop(){ userStopped=true; setStatus('A parar…','','loading'); if(api()) api().stop(); }
   function home(){ if(api()) api().stop();
     document.getElementById('panel').style.display='none';
     document.getElementById('home').style.display='block'; }
   function coffee(){ if(api()) api().coffee(); }
+  function insta(){ if(api()) api().insta(); }
+  function loja(){ if(api()) api().loja(); }
   function about(){ if(api()) api().about(); }
-  function setStatus(t,cls){ var s=document.getElementById('status'); s.textContent=t; s.className='status '+(cls||''); }
+  function doUpdate(){ if(api()) api().update(); }
+
+  var FAIL=['falh','não vejo','nao vejo','não consegui','nao consegui','não respond',
+            'nao respond','ocupado','in use','no usb','sem acesso'];
   window.addLog=function(line){
+    // registo tecnico (escondido por omissão)
     var el=document.getElementById('log'); el.textContent+=line+"\n"; el.scrollTop=el.scrollHeight;
     var l=line.toLowerCase();
-    if(l.indexOf('a transmitir')>=0||l.indexOf('>>>')>=0) setStatus('A transmitir para os óculos ✓','ok');
-    else if(line.indexOf('send ')===0 && l.indexOf('decode')>=0){
-      try{var fps=line.split('fps')[0].split('send')[1].trim();var dec=line.split('decode')[1].trim();
-          setStatus('A transmitir · '+fps+' fps · descodificação '+dec,'ok');}catch(e){}
-    } else if(l.indexOf('não')>=0||l.indexOf('erro')>=0||l.indexOf('falh')>=0) setStatus(line.trim(),'err');
-    else if(l.indexOf('óculos:')>=0||l.indexOf('oculos:')>=0) setStatus(line.trim(),'');
+    // sucesso: transmissão do ecrã para os óculos
+    if(l.indexOf('a transmitir')>=0){ reached=true; setStatus('A transmitir para os óculos','','ok'); return; }
+    if(line.indexOf('send ')===0 && l.indexOf('decode')>=0){
+      reached=true;
+      try{ var fps=line.split('fps')[0].split('send')[1].trim();
+           setStatus('A transmitir para os óculos', fps+' fps','ok'); }
+      catch(e){ setStatus('A transmitir para os óculos','','ok'); }
+      return;
+    }
+    // Live View aberto
+    if(l.indexOf('gogglesview')>=0 || l.indexOf('drone no mac')>=0){
+      reached=true; setStatus('Live View aberto','O teu drone no Mac','ok'); return; }
+    // falhas reais -> cartão de desligar/ligar os óculos
+    for(var i=0;i<FAIL.length;i++){ if(l.indexOf(FAIL[i])>=0){
+      setStatus('Não consegui ligar aos óculos','','err'); showFix(true); return; } }
+    // tudo o resto ([goggles], contadores, etc.) fica só nos detalhes técnicos
   };
-  window.ended=function(){ setStatus('Parado.',''); };
+  window.ended=function(){
+    if(userStopped) return;              // o utilizador carregou em Parar; stopped() trata
+    if(reached){ setStatus('Parado','Óculos libertos','ok'); }
+    else { setStatus('Não consegui ligar aos óculos','','err'); showFix(true); }
+  };
+  window.stopped=function(){
+    setStatus('Parado','Para trocar de modo, desliga e liga os óculos primeiro','ok');
+  };
+
+  function refreshVersion(){
+    if(!api() || !api().check_update){ return; }
+    api().check_update().then(function(r){
+      var v=document.getElementById('ver'); if(!v||!r) return;
+      if(r.hasUpdate){
+        v.innerHTML='Versão '+r.current+' &middot; <a onclick="doUpdate()">atualização disponível ('+r.latest+') ↓</a>';
+      } else {
+        v.innerHTML='Versão '+r.current + (r.error ? '' : ' &middot; <span class="ok">atualizada ✓</span>');
+      }
+    }).catch(function(){});
+  }
+  window.addEventListener('pywebviewready', refreshVersion);
+  setTimeout(refreshVersion, 1800);
 </script>
 </body></html>

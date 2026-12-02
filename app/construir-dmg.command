@@ -10,11 +10,12 @@ echo "python: $PY"
 echo "--- ambiente de build ---"
 [ -d .buildvenv ] || "$PY" -m venv .buildvenv
 ./.buildvenv/bin/pip -q install --upgrade pip
-./.buildvenv/bin/pip -q install pyinstaller pyusb pywebview pyobjc-core pyobjc-framework-Cocoa pyobjc-framework-WebKit pyobjc-framework-Quartz
+./.buildvenv/bin/pip -q install pyinstaller pyusb pywebview pyobjc-core pyobjc-framework-Cocoa pyobjc-framework-WebKit pyobjc-framework-Quartz pynput
 echo "--- binarios a empacotar ---"
 mkdir -p app/bundle
 A="$HOME/Library/Android/sdk/platform-tools/adb"; [ -f "$A" ] && cp "$A" app/bundle/adb
 for L in /opt/homebrew/lib/libusb-1.0.0.dylib /usr/local/lib/libusb-1.0.0.dylib; do [ -f "$L" ] && cp "$L" app/bundle/libusb-1.0.dylib && break; done
+bash macos-native/build.sh macos-native/sgl-capture >/dev/null 2>&1 && cp macos-native/sgl-capture app/bundle/sgl-capture && echo "sgl-capture: ok" || echo "sgl-capture: nao compilou (precisa Xcode CLT); motor nativo nao vai no build"
 if [ ! -f app/bundle/ffmpeg ]; then
   curl -fsSL -o app/bundle/ffmpeg "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-darwin-arm64" && chmod +x app/bundle/ffmpeg || rm -f app/bundle/ffmpeg
 fi

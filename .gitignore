@@ -20,3 +20,11 @@ gh-check.txt
 check-gh.command
 build-log.txt
 ninja_app.py.bak
+
+# motor nativo: binario e scratch (regenerados no build)
+macos-native/sgl-capture
+macos-native/build-erro.txt
+info-oculos-*.txt
+
+# backups de edicao (nao versionar)
+*.bak*

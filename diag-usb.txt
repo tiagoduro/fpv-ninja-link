@@ -1,0 +1,22 @@
+===== ESTADO ANTES (o que esta a segurar os oculos) =====
+--- processos FPV / ffmpeg / adb / GogglesView / worker ---
+ 9535     1    08:14 /Users/tiago/shramko-goggles-mac/dist/FPV Ninja Link.app/Contents/MacOS/FPV Ninja Link
+ 9740     1    01:54 /Applications/GogglesView.app/Contents/MacOS/GogglesView
+
+--- app a correr (binario + ha quanto tempo arrancou) ---
+   08:14 /Users/tiago/shramko-goggles-mac/dist/FPV Ninja Link.app/Contents/MacOS/FPV Ninja Link
+
+--- adb devices ---
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+List of devices attached
+
+
+--- USB: oculos DJI presentes? ---
+
+===== A LIBERTAR (matar orfaos + adb kill-server) =====
+- sem worker vivo
+- sem ffmpeg de captura
+- adb kill-server feito (USB livre)
+
+PRONTO. Tenta agora o Live View ou o Jogar.

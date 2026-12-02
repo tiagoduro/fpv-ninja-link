@@ -1,0 +1,3 @@
+A publicar o Release v1.2 (fica como 'latest')...
+https://github.com/tiagoduro/fpv-ninja-link/releases/tag/v1.2
+FEITO: Release v1.2 criado.

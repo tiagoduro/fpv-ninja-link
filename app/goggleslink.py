@@ -25,13 +25,13 @@ for _p in (os.path.join(REPO, 'mac'), os.path.join(REPO, 'orchestrator'), os.pat
 
 MODES = {
     'ver':   ['--encoder', 'libx264', '--fps', '60'],                 # ver o ecra (YouTube, etc.)
-    'jogo':  ['--encoder', 'libx264', '--fps', '40', '--mbit', '20'],  # jogo, caminho seguro
+    'jogo':  ['--capture', 'native', '--fps', '60', '--mbit', '20'],  # jogo: 60fps liberta o M1 (jogo + captura + encode)
     'apple': ['--encoder', 'h264_videotoolbox', '--fps', '60', '--mbit', '20'],  # jogo, chip Apple
     'estrela': ['--encoder', 'libx264', '--fps', '30', '--source', 'star'],       # estrela a rodar
 }
 MODE_LABELS = {
     'ver': 'Ver o ecra (60 fps)',
-    'jogo': 'Jogo - processador (40 fps)',
+    'jogo': 'Jogo - motor nativo (fluido)',
     'apple': 'Jogo - chip Apple (experimental)',
     'estrela': 'Estrela nos oculos',
 }

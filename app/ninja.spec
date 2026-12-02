@@ -6,7 +6,7 @@ datas = [
     (os.path.join(REPO, 'goggles-mods', 'dist'), 'goggles-mods/dist'),
     (os.path.join(REPO, 'app', 'web'), 'web'),
 ]
-for b in ('ffmpeg', 'adb', 'libusb-1.0.dylib', 'estrela_rot.png'):
+for b in ('ffmpeg', 'adb', 'libusb-1.0.dylib', 'estrela_rot.png', 'sgl-capture'):
     p = os.path.join(REPO, 'app', 'bundle', b)
     if os.path.exists(p):
         datas.append((p, '.'))
@@ -16,6 +16,7 @@ for lic in ('LICENSE', 'NOTICE', 'THIRD_PARTY.md', 'README.md'):
         datas.append((lp, '.'))
 
 hidden = ['webview', 'webview.platforms.cocoa', 'Quartz',
+          'pynput', 'pynput.keyboard', 'pynput.keyboard._darwin', 'pynput.mouse._darwin',
           'usb', 'usb.core', 'usb.util', 'usb.backend.libusb1',
           'goggleslink', 'shramko_mac', 'eyepiece_pc', 'deploy_goggles3',
           'duml', 'ep_protocol', 'annexb', '_paths']
@@ -35,4 +36,4 @@ app = BUNDLE(coll, name='FPV Ninja Link.app',
              icon=os.path.join(REPO, 'app', 'icon.icns'),
              bundle_identifier='eu.flyreelstudio.fpvninjalink',
              info_plist={'NSHighResolutionCapable': True, 'LSMinimumSystemVersion': '12.0',
-                         'CFBundleShortVersionString': '1.0', 'CFBundleVersion': '2.0'})
+                         'CFBundleShortVersionString': '1.2', 'CFBundleVersion': '4.0'})

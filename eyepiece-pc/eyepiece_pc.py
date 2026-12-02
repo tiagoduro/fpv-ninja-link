@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'orchestrator'))
 import ep_protocol as ep  # noqa: E402
 from annexb import AccessUnitSplitter, is_idr  # noqa: E402
+from flvdemux import NativeDemuxer  # noqa: E402
 from _paths import bundled_exe  # noqa: E402
 
 WIDTH, HEIGHT = 1920, 1080
@@ -44,11 +45,12 @@ ENCODER_NAMES = {'h264_nvenc': 'NVIDIA', 'h264_amf': 'AMD', 'h264_qsv': 'Intel',
 if IS_MAC:
     # libx264 first: the proven, exactly-controllable settings the goggles accept.
     # VideoToolbox is the faster hardware path, tried second (experimental).
-    ENCODERS = ['libx264', 'h264_videotoolbox']
+    ENCODERS = ['h264_videotoolbox', 'libx264']
     CAPTURES = ['avfoundation']
 else:
     ENCODERS = ['h264_nvenc', 'h264_amf', 'h264_qsv', 'libx264']
     CAPTURES = ['ddagrab', 'gdigrab']
+ALL_CAPTURES = CAPTURES + (['native'] if IS_MAC else [])
 SOFTWARE_FPS = 60          # x264 on the processor: 60 frames per second is what most PCs keep up with
 FFMPEG_CANDIDATES = [
     bundled_exe('ffmpeg.exe'),        # frozen build: ffmpeg.exe next to the app; None in dev
@@ -146,12 +148,14 @@ def _encoder_args(encoder, fps, mbit, keyframe_s):
                  '-low_delay_brc', '1', '-profile:v', 'high'] + rate +
                 ['-bf', '0', '-refs', '1', '-forced_idr', '1', '-aud', '1', '-idr_interval', '0'] + gop)
     if encoder == 'h264_videotoolbox':
-        # Apple hardware H.264. VideoToolbox exposes no -refs/AUD knobs, so we force a single
-        # reference via the GOP, drop B-frames, and insert Access Unit Delimiters with a
-        # bitstream filter (the goggles' receiver splits the stream on them).
-        return (['-c:v', 'h264_videotoolbox', '-realtime', '1', '-prio_speed', '1', '-allow_sw', '1',
+        # Apple hardware H.264. The goggles' decoder needs exactly one reference frame, so we
+        # force it with -max_ref_frames 1 (the knob VideoToolbox does expose), force hardware
+        # with -allow_sw 0 (no slow software fallback), drop B-frames, and insert Access Unit
+        # Delimiters with a bitstream filter (the goggles' receiver splits the stream on them).
+        # Single-ref + hardware-only fixes the slow decode / -1001 errors seen before.
+        return (['-c:v', 'h264_videotoolbox', '-realtime', '1', '-prio_speed', '1', '-allow_sw', '0',
                  '-profile:v', 'high', '-level', '5.1'] + rate +
-                ['-bf', '0', '-bsf:v', 'h264_metadata=aud=insert'] + gop)
+                ['-bf', '0', '-max_ref_frames', '1', '-bsf:v', 'h264_metadata=aud=insert'] + gop)
     if encoder == 'libx264':
         x264 = ('aud=1:keyint=%d:min-keyint=%d:scenecut=0:ref=1:bframes=0:nal-hrd=cbr:force-cfr=1:'
                 'repeat-headers=1' % (period, period))
@@ -355,8 +359,149 @@ def session(args, ffmpeg, capture, encoder, fps):
     return result
 
 
+def native_binary(build=True, log=print):
+    # Caminho do helper nativo compilado; compila dos fontes se faltar.
+    here = os.path.dirname(os.path.abspath(__file__))
+    repo = os.path.dirname(here)
+    cands = []
+    _env = os.environ.get('SGLCAPTURE')
+    if _env:
+        cands.append(_env)
+    _mei = getattr(sys, '_MEIPASS', None)
+    if _mei:
+        cands.append(os.path.join(_mei, 'sgl-capture'))
+    binp = os.path.join(repo, 'macos-native', 'sgl-capture')
+    cands.append(binp)
+    for _c in cands:
+        if _c and os.path.isfile(_c) and os.access(_c, os.X_OK):
+            return _c
+    if not build:
+        raise StreamError('native capture helper not built (%s)' % binp)
+    build_sh = os.path.join(repo, 'macos-native', 'build.sh')
+    log('A compilar o helper nativo (swiftc)...')
+    r = subprocess.run(['bash', build_sh, binp], capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.isfile(binp):
+        raise StreamError('could not build the native capture helper: %s'
+                          % ((r.stderr or r.stdout or '').strip()[-300:]))
+    return binp
+
+
+def native_session(args, binary, fps):
+    # Uma ligacao aos oculos, alimentada pelo helper nativo (registos SGLF -> AUs Annex-B).
+    cmd = [binary, '--fps', str(fps), '--bitrate', str(args.mbit * 1_000_000),
+           '--display', str(args.display), '--keyint', str(fps * max(args.keyframe_seconds, 1))]
+    if args.frames:
+        cmd += ['--frames', str(args.frames)]
+    try:
+        sock = socket.create_connection((args.host, args.port), timeout=10)
+    except OSError as e:
+        raise GogglesLost('cannot reach the receiver in the goggles (%s)' % e)
+    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    sock.settimeout(None)
+    stats = dict(sent=0, keys=0, bytes=0, shown=0, dropped=0, decode_us=0, pose=None, info=None,
+                 goggles_log=[], lost=False)
+    stop = threading.Event()
+    result = dict(reason='ended', shown=0, sent=0, seconds=0.0, err='')
+    proc = None
+    try:
+        sock.sendall(ep.stream_msg(WIDTH, HEIGHT, fps))
+        if args.headtrack:
+            sock.sendall(ep.ctrl_msg(ep.EP_OP_HEADTRACK, 1))
+        opentrack = OpentrackForwarder(args.opentrack_port)
+        t = threading.Thread(target=reader_loop, args=(sock, stats, opentrack, stop, args.on_goggles_log),
+                             daemon=True)
+        t.start()
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+                                creationflags=NO_WINDOW)
+        demux = NativeDemuxer()
+        t0 = time.monotonic()
+        last = t0
+        confirmed = False
+        while not stop.is_set():
+            chunk = proc.stdout.read(1 << 16)
+            if not chunk:
+                break
+            for au, key in demux.feed(chunk):
+                sock.sendall(ep.video_msg(au, int(time.monotonic() * 1e6), key))
+                stats['sent'] += 1
+                stats['keys'] += key
+                stats['bytes'] += len(au)
+            now = time.monotonic()
+            if not confirmed and stats['shown'] >= 30:
+                confirmed = True
+                args.on_picture('native', 'videotoolbox', fps, stats)
+            if not confirmed and now - t0 > args.blind_seconds and stats['sent'] > fps * 3:
+                result['reason'] = 'blind'
+                break
+            if now - last >= 3:
+                dt = now - last
+                line = ("send %5.1f fps avg | %5.1f Mbit/s | keys %d | shown %d dropped %d decode %dus"
+                        % (stats['sent'] / max(now - t0, 1e-6), stats['bytes'] * 8 / dt / 1e6, stats['keys'],
+                           stats['shown'], stats['dropped'], stats['decode_us']))
+                args.on_stats(line)
+                stats['bytes'] = 0
+                last = now
+    except OSError as e:
+        stats['lost'] = True
+        result['err'] = str(e)
+    finally:
+        result['seconds'] = time.monotonic() - (locals().get('t0') or time.monotonic())
+        if proc is not None:
+            proc.kill()
+            try:
+                result['err'] = (result['err'] + ' '
+                                 + proc.stderr.read().decode('utf-8', 'replace').strip()[-800:]).strip()
+            except OSError:
+                pass
+        stop.set()
+        try:
+            sock.close()
+        except OSError:
+            pass
+    result['shown'], result['sent'] = stats['shown'], stats['sent']
+    result['goggles_log'] = stats['goggles_log'][-12:]
+    if stats['lost'] and result['reason'] != 'blind':
+        result['reason'] = 'lost'
+    return result
+
+
+def run_native(args, log=print):
+    # Transmite com o helper nativo; reinicia-o se parar, como o caminho ffmpeg.
+    binary = native_binary(log=log)
+    fps = args.fps or 100
+    log('A transmitir com o helper nativo do macOS (ScreenCaptureKit + VideoToolbox), %d fps.' % fps)
+    total = dict(sent=0, shown=0, sessions=0)
+    quick_fails = 0
+    while True:
+        r = native_session(args, binary, fps)
+        total['sent'] += r['sent']
+        total['shown'] += r['shown']
+        total['sessions'] += 1
+        if args.frames:
+            return total
+        if r['reason'] == 'lost':
+            raise GogglesLost('the goggles stopped answering (%s)' % (r['err'][:200] or 'connection closed'))
+        if r['reason'] == 'blind':
+            log('Os oculos receberam %d frames mas nao mostraram nenhum - verifica o recetor nos oculos.' % r['sent'])
+            for line in r.get('goggles_log', [])[-4:]:
+                log('  [goggles] ' + line)
+            return total
+        if r['shown'] >= 30:
+            quick_fails = 0
+            log('A captura parou (%s). A recomecar...'
+                % ((r['err'].splitlines() or ['sem mensagem'])[-1][:160]))
+        else:
+            quick_fails += 1
+            log('A captura terminou apos %d frames (%s).' % (r['sent'], r['err'][-300:] or 'sem mensagem'))
+            if quick_fails >= 3:
+                return total
+        time.sleep(1.0)
+
+
 def run(args, log=print):
     """Keep the picture in the goggles: pick a working pipeline, restart it when capture stops."""
+    if args.capture == 'native':
+        return run_native(args, log=log)
     ffmpeg = find_ffmpeg(args.ffmpeg)
     log('Choosing how to grab and encode the screen on this PC...')
     pipelines = working_pipelines(ffmpeg, args.source, args.display, args.encoder, args.capture, log=log)
@@ -422,7 +567,7 @@ def parse_args(argv=None):
     p.add_argument('--opentrack-port', type=int, default=4242, help='0 disables')
     p.add_argument('--encoder', choices=ENCODERS, default=os.environ.get('SHRAMKO_ENCODER') or None,
                    help='force one encoder instead of trying them in order')
-    p.add_argument('--capture', choices=CAPTURES, default=os.environ.get('SHRAMKO_CAPTURE') or None,
+    p.add_argument('--capture', choices=ALL_CAPTURES, default=os.environ.get('SHRAMKO_CAPTURE') or None,
                    help='force one screen grabber')
     p.add_argument('--blind-seconds', type=float, default=10.0,
                    help='give up on an encoder when the goggles show nothing for this long')
